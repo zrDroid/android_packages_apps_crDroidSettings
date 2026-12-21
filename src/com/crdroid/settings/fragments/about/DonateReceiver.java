@@ -64,6 +64,10 @@ public class DonateReceiver extends BroadcastReceiver {
             return;
         }
 
+        if (!isDonationChannelEnabled(ctx)) {
+            return;
+        }
+
         if (isCoolDownActive(ctx)) {
             Log.d(TAG, "Cooldown period active, skipping notification");
             return;
@@ -95,6 +99,8 @@ public class DonateReceiver extends BroadcastReceiver {
     }
 
     public static void scheduleNext(Context ctx, long delayMinutes) {
+        if (!isDonationChannelEnabled(ctx)) return;
+
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
         PendingIntent pi = PendingIntent.getBroadcast(
@@ -115,8 +121,6 @@ public class DonateReceiver extends BroadcastReceiver {
             Log.d(TAG, "Donate notification already showing, skipping");
             return;
         }
-
-        createChannelIfNeeded(ctx);
 
         PendingIntent contentPi = PendingIntent.getActivity(
                 ctx, 0, new Intent(ctx, DonateActivity.class),
@@ -157,15 +161,23 @@ public class DonateReceiver extends BroadcastReceiver {
         return false;
     }
 
-    private void createChannelIfNeeded(Context ctx) {
-        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        NotificationChannel ch = new NotificationChannel(
-                DONATE_CHANNEL_ID,
-                ctx.getString(R.string.crdroid_channel_name),
-                NotificationManager.IMPORTANCE_HIGH
-        );
-        ch.setDescription(ctx.getString(R.string.crdroid_channel_desc));
-        nm.createNotificationChannel(ch);
+    private static boolean isDonationChannelEnabled(Context ctx) {
+        NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+        if (nm == null) return false;
+
+        NotificationChannel ch = nm.getNotificationChannel(DONATE_CHANNEL_ID);
+        if (ch == null) {
+            // Default to opt-in, without overwriting an existing user's channel settings.
+            ch = new NotificationChannel(
+                    DONATE_CHANNEL_ID,
+                    ctx.getString(R.string.crdroid_channel_name),
+                    NotificationManager.IMPORTANCE_NONE
+            );
+            ch.setDescription(ctx.getString(R.string.crdroid_channel_desc));
+            nm.createNotificationChannel(ch);
+            ch = nm.getNotificationChannel(DONATE_CHANNEL_ID);
+        }
+        return ch != null && ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 
     public static void cancelNotification(Context ctx) {
