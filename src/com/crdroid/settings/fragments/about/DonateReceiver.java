@@ -45,39 +45,7 @@ public class DonateReceiver extends BroadcastReceiver {
  
     @Override
     public void onReceive(Context ctx, Intent intent) {
-        final String action = intent != null ? intent.getAction() : null;
-        if (action == null) return;
-
-        UserManager um = ctx.getSystemService(UserManager.class);
-        if (um == null) {
-            Log.d(TAG, "User service not ready, skipping notification");
-            return;
-        }
-
-        if (!um.isPrimaryUser()) {
-            Log.d(TAG, "Not running as the primary user, skipping notification");
-            return;
-        }
-
-        if (!um.isUserUnlocked() && !Intent.ACTION_USER_UNLOCKED.equals(action)) {
-            Log.d(TAG, "User not unlocked, skipping notification");
-            return;
-        }
-
-        if (isCoolDownActive(ctx)) {
-            Log.d(TAG, "Cooldown period active, skipping notification");
-            return;
-        }
-
-        if (Intent.ACTION_USER_UNLOCKED.equals(action) ||
-                Intent.ACTION_BOOT_COMPLETED.equals(action)) {
-            scheduleNext(ctx, INITIAL_DELAY_MIN);
-        } else if (ACTION_DONATE_NUDGE.equals(action)) {
-            showDonateNotification(ctx);
-        } else if (ACTION_DONATE_DISMISSED.equals(action)) {
-            Log.d(TAG, "Donate notification dismissed, snoozing");
-            scheduleNext(ctx, SNOOZE_DELAY_MIN);
-        }
+        cancelNotification(ctx);
     }
 
     private boolean isCoolDownActive(Context ctx) {
@@ -95,15 +63,7 @@ public class DonateReceiver extends BroadcastReceiver {
     }
 
     public static void scheduleNext(Context ctx, long delayMinutes) {
-        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
-        if (am == null) return;
-        PendingIntent pi = PendingIntent.getBroadcast(
-                ctx, REQ_ALARM, new Intent(ACTION_DONATE_NUDGE).setPackage(ctx.getPackageName()),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-        long triggerAt = SystemClock.elapsedRealtime() + delayMinutes * 60_000L;
-        am.cancel(pi);
-        am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME, triggerAt, pi);
+        // Donation reminders are disabled.
     }
 
     private void showDonateNotification(Context ctx) {
